@@ -46,6 +46,24 @@ def render(r, seed, out_dir):
     rh = r["reissue"]["header"]
     reissue_ok = r["reissue"]["references"]["passes"].all()
 
+    # ---- outcome summary: where each symptom began and how it was resolved
+    i2_ = intr.set_index("account_id")
+    owner_int = float(i2_.loc[p0.belongs_to, "difference"]) if p0.belongs_to in i2_.index else 0.0
+    clear = (r["resolved"]["balance_posted"].abs() < 0.005).all()
+    outcome_tbl = table(["Issue", "Found by", "Where it started", "Resolution"], [
+        [f"{esc(s0.account_id)} short-pays {money(s0.shortfall)}", "Short-pay vs invoice lines (check 3)",
+         "Invoicing: true-up printed without its reference",
+         f"Invoice reissued with the reference {_d(rh['invoice_date'])}; paid {_d(log['closed'])}. No interest while disputed."],
+        [f"{esc(p0.belongs_to)} shows {money(p0.amount)} unpaid", "Pairing AR to the bank (check 4)",
+         f"Cash posting: keyed to {esc(p0.posted_to)} ({esc(p0.cause)})",
+         f"Reposted, effective {_d(p0.received_date)}. No past-due notice; {money(owner_int)} interest not billed."],
+        [f"{esc(late.account_id)} still on estimated usage", "Invoice vs submitted reads (check 5)",
+         "Meter reading: read submitted after the true-up cutoff",
+         f"True-up of {money(late.pending_true_up, True)} on the February 1 bill."],
+    ])
+    outcome_note = ("After the corrections, every account's receivable balance is $0.00." if clear
+                    else "Some balances remain open after the corrections; see Aging.")
+
     # ---- cash application
     cash_tbl = table(["Received", "Reference", "Payer", "Amount", "Remittance says", "Matched to", "Matched by", "Result"],
                      [[_d(x.received_date), esc(x.reference), esc(x.payer), money(x.amount),
@@ -151,6 +169,12 @@ it's a question the invoice never answered. Two other accounts look wrong for di
 but shows unpaid because its check was keyed to {esc(p0.posted_to)}, and {esc(late.account_id)}'s November is still on
 estimated usage because its meter read came in after the cutoff. Six checks sort out which is which.</p>
 </header>
+
+<section><h2>Outcome</h2>
+<p>Three problems showed up in collection. None of them started there.</p>
+{outcome_tbl}
+<p>{outcome_note}</p>
+</section>
 
 <section><h2>January cash</h2>
 <p>Everything the bank received through January 22, the day after the invoices fell due, matched to an invoice.</p>
